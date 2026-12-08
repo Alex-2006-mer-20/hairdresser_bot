@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 import time
 from bot_in import bot
-from database import cur,conn
+from database.database__init__ import cur,conn
 from config import REMINDER_HOURS_BEFORE,REMINDER_CHECK_INTERVAL
 
 def reminder_and_cleanup_loop():

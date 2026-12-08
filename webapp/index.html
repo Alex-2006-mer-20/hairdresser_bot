@@ -2,329 +2,597 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Запись к парикмахеру</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Парикмахерская</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: var(--tg-theme-bg-color, #fff);
-      color: var(--tg-theme-text-color, #000);
-      padding: 16px;
-      max-width: 480px;
-      margin: 0 auto;
+    :root {
+      --blue: #2AABEE;
+      --green: #2ecc71;
+      --red: #e74c3c;
+      --border: #e0e0e0;
+      --text: var(--tg-theme-text-color, #222);
+      --bg: var(--tg-theme-bg-color, #fff);
+      --bg2: var(--tg-theme-secondary-bg-color, #f5f5f5);
     }
-
-    h2 {
-      font-size: 18px;
-      font-weight: 600;
-      margin-bottom: 12px;
-      color: var(--tg-theme-text-color, #000);
-    }
-
-    /* --- Даты --- */
-    .date-scroll {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      margin-bottom: 20px;
-    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .nav { display: flex; background: var(--bg); border-bottom: 1.5px solid var(--border); position: sticky; top: 0; z-index: 100; }
+    .nav-tab { flex: 1; text-align: center; padding: 12px 4px; font-size: 13px; font-weight: 500; color: #999; cursor: pointer; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; }
+    .nav-tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+    .page { display: none; padding: 16px; }
+    .page.active { display: block; }
+    .sec { font-size: 12px; color: #999; margin-bottom: 8px; margin-top: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .sec:first-child { margin-top: 0; }
+    .date-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 4px; }
     .date-scroll::-webkit-scrollbar { display: none; }
-
-    .date-chip {
-      min-width: 56px;
-      text-align: center;
-      padding: 8px 6px;
-      border-radius: 12px;
-      border: 1.5px solid #ddd;
-      cursor: pointer;
-      flex-shrink: 0;
-      background: var(--tg-theme-bg-color, #fff);
-      transition: all 0.15s;
-    }
-    .date-chip .num { font-size: 18px; font-weight: 600; }
-    .date-chip .wd  { font-size: 11px; color: #888; margin-top: 2px; }
-    .date-chip.active {
-      background: #2AABEE;
-      border-color: #2AABEE;
-      color: white;
-    }
+    .date-chip { min-width: 58px; text-align: center; padding: 8px 6px; border-radius: 12px; border: 1.5px solid var(--border); cursor: pointer; flex-shrink: 0; background: var(--bg); transition: all 0.15s; }
+    .date-chip .num { font-size: 17px; font-weight: 600; }
+    .date-chip .wd { font-size: 11px; color: #999; margin-top: 2px; }
+    .date-chip.active { background: var(--blue); border-color: var(--blue); color: white; }
     .date-chip.active .wd { color: rgba(255,255,255,0.8); }
-
-    /* --- Слоты --- */
-    .slots-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 24px;
-    }
-
-    .slot {
-      padding: 10px 4px;
-      text-align: center;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      border: 1.5px solid #ddd;
-      transition: all 0.15s;
-    }
+    .slots-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 20px; }
+    .slot { padding: 10px 4px; text-align: center; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1.5px solid var(--border); transition: all 0.15s; }
     .slot.free { background: #eaf8f0; color: #0a7a4a; border-color: #5DCAA5; }
-    .slot.busy { background: #f5f5f5; color: #bbb; cursor: not-allowed; }
-    .slot.selected { background: #2AABEE; color: white; border-color: #2AABEE; }
-
-    /* --- Кнопка --- */
-    .btn-book {
-      width: 100%;
-      padding: 14px;
-      background: #2AABEE;
-      color: white;
-      border: none;
-      border-radius: 14px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      display: none;
-    }
-    .btn-book:active { opacity: 0.85; }
-
-    /* --- Мои записи --- */
-    .booking-card {
-      background: var(--tg-theme-secondary-bg-color, #f5f5f5);
-      border-radius: 14px;
-      padding: 14px 16px;
-      margin-bottom: 10px;
-    }
-    .booking-card .date { font-size: 15px; font-weight: 600; }
-    .booking-card .time { font-size: 13px; color: #888; margin-top: 4px; }
-    .booking-card .cancel-btn {
-      margin-top: 10px;
-      padding: 8px 16px;
-      background: #ff4444;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    /* --- Табы --- */
-    .tabs {
-      display: flex;
-      gap: 0;
-      margin-bottom: 20px;
-      border-bottom: 1.5px solid #eee;
-    }
-    .tab {
-      flex: 1;
-      text-align: center;
-      padding: 10px 0;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      color: #888;
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1.5px;
-    }
-    .tab.active { color: #2AABEE; border-bottom-color: #2AABEE; }
-
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
-
-    .empty { text-align: center; color: #aaa; font-size: 14px; margin-top: 40px; }
-
-    /* --- Лоадер --- */
-    .loader {
-      text-align: center;
-      color: #aaa;
-      font-size: 14px;
-      padding: 20px 0;
-    }
+    .slot.busy { background: var(--bg2); color: #bbb; cursor: not-allowed; }
+    .slot.selected { background: var(--blue); color: white; border-color: var(--blue); }
+    .btn { width: 100%; padding: 13px; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn-blue { background: var(--blue); color: white; }
+    .btn-red { background: var(--red); color: white; }
+    .btn-gray { background: var(--bg2); color: var(--text); }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: 500; }
+    .btn-sm-red { background: #fde8e8; color: var(--red); }
+    .btn-sm-blue { background: #e8f4fd; color: var(--blue); }
+    .card { background: var(--bg2); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+    .card-row { display: flex; align-items: center; justify-content: space-between; }
+    .card-title { font-size: 15px; font-weight: 600; }
+    .card-sub { font-size: 12px; color: #999; margin-top: 3px; }
+    .card-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--bg2); border-radius: 14px; padding: 12px 14px; }
+    .stat-card .val { font-size: 26px; font-weight: 700; color: var(--blue); }
+    .stat-card .lbl { font-size: 12px; color: #999; margin-top: 2px; }
+    .input { width: 100%; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; background: var(--bg); color: var(--text); margin-bottom: 10px; outline: none; }
+    .input:focus { border-color: var(--blue); }
+    .empty { text-align: center; color: #bbb; font-size: 14px; padding: 40px 0; }
+    .loader { text-align: center; color: #bbb; font-size: 14px; padding: 20px 0; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; align-items: flex-end; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--bg); border-radius: 20px 20px 0 0; padding: 20px 16px 32px; width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto; }
+    .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+    .dayoff-chip { display: inline-flex; align-items: center; gap: 8px; background: #fde8e8; color: var(--red); border-radius: 8px; padding: 6px 12px; font-size: 13px; margin: 4px; }
+    .dayoff-chip .x { cursor: pointer; font-weight: 700; }
+    .client-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .client-row:last-child { border-bottom: none; }
+    .avatar { width: 36px; height: 36px; border-radius: 50%; background: #e8f4fd; color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+    .client-name { font-size: 14px; font-weight: 500; }
+    .client-sub { font-size: 12px; color: #999; margin-top: 2px; }
+    .hidden { display: none !important; }
+    .atabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; }
+    .atab { padding: 7px 14px; font-size: 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: 500; background: var(--bg2); color: #999; white-space: nowrap; }
+    .atab.active { background: #e8f4fd; color: var(--blue); }
+    .stat-card.tappable { cursor: pointer; border: 1.5px solid #e8f4fd; user-select: none; transition: transform 0.1s; }
+    .stat-card.tappable:active { transform: scale(0.97); }
+    .modal-overlay.top { z-index: 210; }
+    .modal-sub { font-size: 13px; color: #999; margin: -8px 0 14px; }
+    .modal-close { margin-top: 6px; }
   </style>
 </head>
 <body>
 
-<div class="tabs">
-  <div class="tab active" onclick="switchTab('book')">Записаться</div>
-  <div class="tab" onclick="switchTab('my')">Мои записи</div>
+<div class="nav" id="nav">
+  <div class="nav-tab active" id="tab-book" onclick="switchPage('book')">✂️ Запись</div>
+  <div class="nav-tab" id="tab-my" onclick="switchPage('my')">📋 Мои записи</div>
+  <div class="nav-tab hidden" id="tab-admin" onclick="switchPage('admin')">⚙️ Админ</div>
 </div>
 
-<!-- Таб: Запись -->
-<div id="tab-book" class="tab-content active">
-  <h2>Выберите дату</h2>
-  <div class="date-scroll" id="dateScroll"></div>
+<!-- ЗАПИСЬ -->
+<div class="page active" id="page-book">
+  <div class="sec">Выберите дату</div>
+  <div class="date-scroll" id="bookDateScroll"></div>
+  <div class="sec">Выберите время</div>
+  <div class="slots-grid" id="bookSlots"><div class="loader">Загрузка...</div></div>
+  <button class="btn btn-blue hidden" id="btnBook" onclick="confirmBooking()">Записаться</button>
+</div>
 
-  <h2>Выберите время</h2>
-  <div class="slots-grid" id="slotsGrid">
-    <div class="loader">Загрузка...</div>
+<!-- МОИ ЗАПИСИ -->
+<div class="page" id="page-my">
+  <div id="myList"><div class="loader">Загрузка...</div></div>
+</div>
+
+<!-- АДМИН -->
+<div class="page" id="page-admin">
+  <div class="atabs">
+    <button class="atab active" id="atab-schedule" onclick="adminTab('schedule')">📅 Расписание</button>
+    <button class="atab" id="atab-clients" onclick="adminTab('clients')">👥 Клиенты</button>
+    <button class="atab" id="atab-settings" onclick="adminTab('settings')">🔧 Настройки</button>
   </div>
+  <div id="admin-schedule">
+    <div class="sec">День</div>
+    <div class="date-scroll" id="adminDateScroll"></div>
+    <div class="stats">
+      <div class="stat-card tappable" role="button" tabindex="0" onclick="openBookedModal()"><div class="val" id="statBooked">—</div><div class="lbl">Записей ›</div></div>
+      <div class="stat-card tappable" role="button" tabindex="0" onclick="openFreeModal()"><div class="val" id="statFree">—</div><div class="lbl">Свободно и Добавить </div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div class="sec" style="margin:0">Записи</div>
 
-  <button class="btn-book" id="btnBook" onclick="confirmBooking()">Записаться</button>
+    </div>
+    <div id="adminBookings"><div class="loader">Загрузка...</div></div>
+  </div>
+  <div id="admin-clients" class="hidden">
+    <div id="clientsList"><div class="loader">Загрузка...</div></div>
+  </div>
+  <div id="admin-settings" class="hidden">
+    <div class="sec">Выходные дни</div>
+    <div id="dayoffList"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <input class="input" id="dayoffInput" placeholder="YYYY-MM-DD" style="margin:0;flex:1" />
+      <button class="btn-sm btn-sm-red" onclick="addDayoff()">Добавить</button>
+    </div>
+  </div>
 </div>
 
-<!-- Таб: Мои записи -->
-<div id="tab-my" class="tab-content">
-  <h2>Мои записи</h2>
-  <div id="myBookings"><div class="loader">Загрузка...</div></div>
+<!-- MODAL -->
+<div class="modal-overlay" id="modalAddClient">
+  <div class="modal">
+    <div class="modal-title">Добавить клиента</div>
+    <input class="input" id="addName" placeholder="Имя клиента" />
+    <div class="sec">Дата</div>
+    <div class="date-scroll" id="addDateScroll" style="margin-bottom:12px;"></div>
+    <div class="sec">Время</div>
+    <div class="slots-grid" id="addSlots" style="margin-bottom:16px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-gray" style="flex:1" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-blue" style="flex:1" onclick="submitAddClient()">Записать</button>
+    </div>
+  </div>
+</div>
+
+<!-- ОКНО: кто записан -->
+<div class="modal-overlay" id="modalBooked" onclick="if(event.target===this) closeModalById('modalBooked')">
+  <div class="modal">
+    <div class="modal-title" id="modalBookedTitle">Записи</div>
+    <div id="modalBookedList"></div>
+    <button class="btn btn-gray modal-close" onclick="closeModalById('modalBooked')">Закрыть</button>
+  </div>
+</div>
+
+<!-- ОКНО: свободное время -->
+<div class="modal-overlay" id="modalFree" onclick="if(event.target===this) closeModalById('modalFree')">
+  <div class="modal">
+    <div class="modal-title" id="modalFreeTitle">Свободное время</div>
+    <div class="modal-sub" id="modalFreeHint"></div>
+    <div class="slots-grid" id="modalFreeGrid"></div>
+    <button class="btn btn-gray modal-close" onclick="closeModalById('modalFree')">Закрыть</button>
+  </div>
+</div>
+
+<!-- ОКНО: быстро записать клиента на выбранное время -->
+<div class="modal-overlay top" id="modalQuickAdd" onclick="if(event.target===this) closeModalById('modalQuickAdd')">
+  <div class="modal">
+    <div class="modal-title">Записать клиента</div>
+    <div class="modal-sub" id="quickAddWhen"></div>
+    <input class="input" id="quickName" type="text" maxlength="100" placeholder="Имя клиента" autocomplete="off">
+    <button class="btn btn-blue" id="quickAddBtn" onclick="submitQuickAdd()">Записать</button>
+    <button class="btn btn-gray modal-close" onclick="closeModalById('modalQuickAdd')">Отмена</button>
+  </div>
 </div>
 
 <script>
-  const tg = window.Telegram.WebApp;
-  tg.ready();
-  tg.expand();
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
 
-  // Замени на свой адрес сервера (ngrok или локальный для теста)
-  const API = "https://affected-lustiness-freewill.ngrok-free.dev";
+const API = "https://affected-lustiness-freewill.ngrok-free.dev";
+const DAYS_RU = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+const MONTHS_RU = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
 
-  const DAYS_RU = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
-  const MONTHS_RU = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
+let userId = tg.initDataUnsafe?.user?.id || 0;
+let isAdmin = false;
+let selectedBookDate = null, selectedBookTime = null;
+let adminSelectedDate = null;
+let addSelectedDate = null, addSelectedTime = null;
+let adminRefreshTimer = null;
+let adminLoadSeq = 0;      // номер последнего запроса расписания (отбрасываем устаревшие ответы)
+let adminData = null;       // последние загруженные данные выбранного дня
+let quickDate = null, quickTime = null, quickBusy = false;
 
-  let selectedDate = null;
-  let selectedTime = null;
-  const userId = tg.initDataUnsafe?.user?.id || 0;
+// The backend validates this value with the bot token. Never send a user ID as proof of identity.
+async function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set("X-Telegram-Init-Data", tg.initData || "");
+  return fetch(`${API}${path}`, {...options, headers});
+}
 
-  // --- Генерируем даты на 7 дней ---
-  function buildDates() {
-    const scroll = document.getElementById("dateScroll");
-    scroll.innerHTML = "";
-    const today = new Date();
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() + i);
-      const iso = d.toISOString().split("T")[0];
-      const chip = document.createElement("div");
-      chip.className = "date-chip" + (i === 0 ? " active" : "");
-      chip.innerHTML = `<div class="num">${d.getDate()} ${MONTHS_RU[d.getMonth()]}</div><div class="wd">${DAYS_RU[d.getDay()]}</div>`;
-      chip.onclick = () => selectDate(iso, chip);
-      scroll.appendChild(chip);
-      if (i === 0) { selectedDate = iso; loadSlots(iso); }
+async function init() {
+  if (!userId) { buildBookDates(); return; }
+  try {
+    const res = await apiFetch(`/api/is_admin`);
+    const data = await res.json();
+    isAdmin = data.is_admin;
+    if (isAdmin) {
+      document.getElementById("tab-book").classList.add("hidden");
+      document.getElementById("tab-my").classList.add("hidden");
+      document.getElementById("tab-admin").classList.remove("hidden");
+      switchPage("admin");
+      return;
     }
-  }
+  } catch(e) {}
+  buildBookDates();
+}
 
-  function selectDate(iso, el) {
-    selectedDate = iso;
-    selectedTime = null;
-    document.getElementById("btnBook").style.display = "none";
-    document.querySelectorAll(".date-chip").forEach(c => c.classList.remove("active"));
-    el.classList.add("active");
-    loadSlots(iso);
-  }
+function startAdminRefresh() {
+  stopAdminRefresh();
 
-  // --- Загружаем слоты ---
-  async function loadSlots(dateStr) {
-    const grid = document.getElementById("slotsGrid");
-    grid.innerHTML = '<div class="loader">Загрузка...</div>';
-    try {
-      const res = await fetch(`${API}/api/slots?date=${dateStr}`);
-      const data = await res.json();
-      grid.innerHTML = "";
-      if (!data.slots || data.slots.length === 0) {
-        grid.innerHTML = '<div class="loader">Нет доступных слотов</div>';
-        return;
-      }
-      data.slots.forEach(s => {
-        const el = document.createElement("div");
-        el.className = "slot " + (s.free ? "free" : "busy");
-        el.textContent = s.time;
-        if (s.free) el.onclick = () => selectSlot(s.time, el);
-        grid.appendChild(el);
-      });
-    } catch(e) {
-      grid.innerHTML = '<div class="loader">Ошибка загрузки</div>';
+  adminRefreshTimer = setInterval(() => {
+    if (adminSelectedDate) {
+      loadAdminBookings(adminSelectedDate);
     }
-  }
+  }, 30000); // 30 секунд
+}
 
-  function selectSlot(time, el) {
-    selectedTime = time;
-    document.querySelectorAll(".slot").forEach(s => {
-      if (s.classList.contains("free")) s.classList.remove("selected");
+function stopAdminRefresh() {
+  if (adminRefreshTimer) {
+    clearInterval(adminRefreshTimer);
+    adminRefreshTimer = null;
+  }
+}
+
+
+function switchPage(name) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach(t => t.classList.remove("active"));
+  document.getElementById(`page-${name}`).classList.add("active");
+  document.querySelector(`.nav-tab[onclick="switchPage('${name}')"]`).classList.add("active");
+  if (name === "my") loadMyBookings();
+  if (name === "admin") {
+    adminTab("schedule");
+    if (!adminSelectedDate) buildAdminDates();
+  }
+  if (name === "admin") {
+  startAdminRefresh();
+  }
+  else {
+  stopAdminRefresh();
+  }
+}
+
+function adminTab(name) {
+  ["schedule","clients","settings"].forEach(t => {
+    document.getElementById(`admin-${t}`).classList.add("hidden");
+    const btn = document.getElementById(`atab-${t}`);
+    btn.classList.remove("active");
+  });
+  document.getElementById(`admin-${name}`).classList.remove("hidden");
+  document.getElementById(`atab-${name}`).classList.add("active");
+  if (name === "clients") loadClients();
+  if (name === "settings") loadDayoffs();
+  if (name === "schedule" && adminSelectedDate) loadAdminBookings(adminSelectedDate);
+}
+
+function getDateISO(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function buildDateScroll(containerId, days, onSelect) {
+  const scroll = document.getElementById(containerId);
+  scroll.innerHTML = "";
+  for (let i = 0; i < days; i++) {
+    const iso = getDateISO(i);
+    const d = new Date(iso + "T00:00:00");
+    const chip = document.createElement("div");
+    chip.className = "date-chip" + (i === 0 ? " active" : "");
+    chip.innerHTML = `<div class="num">${d.getDate()} ${MONTHS_RU[d.getMonth()]}</div><div class="wd">${DAYS_RU[d.getDay()]}</div>`;
+    chip.onclick = () => {
+      scroll.querySelectorAll(".date-chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      onSelect(iso);
+    };
+    scroll.appendChild(chip);
+    if (i === 0) onSelect(iso);
+  }
+}
+
+function buildBookDates() {
+  buildDateScroll("bookDateScroll", 7, (iso) => {
+    selectedBookDate = iso;
+    selectedBookTime = null;
+    document.getElementById("btnBook").classList.add("hidden");
+    loadBookSlots(iso);
+  });
+}
+
+async function loadBookSlots(dateStr) {
+  const grid = document.getElementById("bookSlots");
+  grid.innerHTML = '<div class="loader">Загрузка...</div>';
+  try {
+    const res = await apiFetch(`/api/slots?date=${dateStr}`);
+    const data = await res.json();
+    grid.innerHTML = "";
+    data.slots.forEach(s => {
+      const el = document.createElement("div");
+      el.className = "slot " + (s.free ? "free" : "busy");
+      el.textContent = s.time;
+      if (s.free) el.onclick = () => {
+        grid.querySelectorAll(".slot").forEach(x => { if(x.classList.contains("selected")) { x.classList.remove("selected"); x.classList.add("free"); } });
+        el.classList.remove("free"); el.classList.add("selected");
+        selectedBookTime = s.time;
+        const btn = document.getElementById("btnBook");
+        btn.classList.remove("hidden");
+        btn.textContent = `Записаться на ${s.time}`;
+      };
+      grid.appendChild(el);
     });
-    el.classList.add("selected");
-    const btn = document.getElementById("btnBook");
-    btn.style.display = "block";
-    btn.textContent = `Записаться на ${time}`;
-  }
+  } catch(e) { grid.innerHTML = '<div class="loader">Ошибка</div>'; }
+}
 
-  // --- Подтверждение записи ---
-  async function confirmBooking() {
-    if (!selectedDate || !selectedTime) return;
-    try {
-      const res = await fetch(`${API}/api/book`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user_id: userId,
-          date: selectedDate,
-          time: selectedTime,
-          init_data: tg.initData
-        })
-      });
-      const data = await res.json();
-      if (data.ok) {
-        tg.showAlert(`✅ Вы записаны на ${selectedDate} в ${selectedTime}!`);
-        loadSlots(selectedDate);
-        document.getElementById("btnBook").style.display = "none";
-        selectedTime = null;
-      } else {
-        tg.showAlert("❌ " + (data.error || "Ошибка записи"));
-      }
-    } catch(e) {
-      tg.showAlert("❌ Ошибка соединения");
-    }
-  }
+async function confirmBooking() {
+  if (!selectedBookDate || !selectedBookTime) return;
+  try {
+    const res = await apiFetch(`/api/book`, {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ user_id: userId, date: selectedBookDate, time: selectedBookTime })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      tg.showAlert(`✅ Вы записаны на ${selectedBookDate} в ${selectedBookTime}!`);
+      document.getElementById("btnBook").classList.add("hidden");
+      selectedBookTime = null;
+      loadBookSlots(selectedBookDate);
+    } else { tg.showAlert("❌ " + (data.error || "Ошибка")); }
+  } catch(e) { tg.showAlert("❌ Ошибка соединения"); }
+}
 
-  // --- Мои записи ---
-  async function loadMyBookings() {
-    const container = document.getElementById("myBookings");
+async function loadMyBookings() {
+  const container = document.getElementById("myList");
+  container.innerHTML = '<div class="loader">Загрузка...</div>';
+  try {
+    const res = await apiFetch(`/api/my_bookings?user_id=${userId}`);
+    const data = await res.json();
+    if (!data.bookings.length) { container.innerHTML = '<div class="empty">У вас нет активных записей</div>'; return; }
+    container.innerHTML = "";
+    data.bookings.forEach(b => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<div class="card-row"><div><div class="card-title">📅 ${b.date}</div><div class="card-sub">⏰ ${b.time}</div></div></div><div class="card-actions"><button class="btn-sm btn-sm-red" onclick="cancelMyBooking(${b.id})">Отменить</button></div>`;
+      container.appendChild(card);
+    });
+  } catch(e) { container.innerHTML = '<div class="loader">Ошибка</div>'; }
+}
+
+async function cancelMyBooking(id) {
+  tg.showConfirm("Отменить запись?", async (ok) => {
+    if (!ok) return;
+    await apiFetch(`/api/cancel`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ booking_id: id, user_id: userId }) });
+    loadMyBookings();
+  });
+}
+
+function buildAdminDates() {
+  buildDateScroll("adminDateScroll", 14, (iso) => {
+    adminSelectedDate = iso;
+    loadAdminBookings(iso);
+  });
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
+}
+
+function formatDateRu(iso) {
+  const [, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS_RU[m - 1]}`;
+}
+
+function openModalById(id) { document.getElementById(id).classList.add("open"); }
+function closeModalById(id) { document.getElementById(id).classList.remove("open"); }
+function isModalOpen(id) { return document.getElementById(id).classList.contains("open"); }
+
+function bookingCard(b) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<div class="card-row"><div><div class="card-title">${esc(b.name)}</div><div class="card-sub">⏰ ${esc(b.time)}</div></div><button class="btn-sm btn-sm-red" onclick="adminDeleteBooking(${Number(b.id)})">Удалить</button></div>`;
+  return card;
+}
+
+async function loadAdminBookings(dateStr) {
+  const seq = ++adminLoadSeq;
+  const container = document.getElementById("adminBookings");
+  if (!adminData || adminData.date !== dateStr) {
     container.innerHTML = '<div class="loader">Загрузка...</div>';
-    try {
-      const res = await fetch(`${API}/api/my_bookings?user_id=${userId}`);
-      const data = await res.json();
-      if (!data.bookings || data.bookings.length === 0) {
-        container.innerHTML = '<div class="empty">У вас нет активных записей</div>';
-        return;
-      }
-      container.innerHTML = "";
-      data.bookings.forEach(b => {
-        const card = document.createElement("div");
-        card.className = "booking-card";
-        card.innerHTML = `
-          <div class="date">📅 ${b.date}</div>
-          <div class="time">⏰ ${b.time}</div>
-          <button class="cancel-btn" onclick="cancelBooking(${b.id})">Отменить</button>
-        `;
-        container.appendChild(card);
-      });
-    } catch(e) {
-      container.innerHTML = '<div class="loader">Ошибка загрузки</div>';
-    }
   }
+  try {
+    const res = await apiFetch(`/api/admin/bookings?user_id=${userId}&date=${dateStr}`);
+    if (!res.ok) throw new Error("bad status");
+    const data = await res.json();
+    if (seq !== adminLoadSeq) return; // пока грузилось, выбрали другую дату
+    adminData = data;
+    renderAdminSchedule();
+  } catch(e) {
+    if (seq === adminLoadSeq) container.innerHTML = '<div class="loader">Ошибка</div>';
+  }
+}
 
-  async function cancelBooking(id) {
-    tg.showConfirm("Отменить запись?", async (ok) => {
-      if (!ok) return;
-      await fetch(`${API}/api/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ booking_id: id, user_id: userId })
-      });
-      loadMyBookings();
+function renderAdminSchedule() {
+  const d = adminData;
+  document.getElementById("statBooked").textContent = d.bookings.length;
+  document.getElementById("statFree").textContent = d.free.length;
+  const container = document.getElementById("adminBookings");
+  container.innerHTML = "";
+  if (!d.bookings.length) container.innerHTML = '<div class="empty">Записей нет</div>';
+  else d.bookings.forEach(b => container.appendChild(bookingCard(b)));
+  // если окна открыты — обновляем и их (например, после удаления записи или автообновления)
+  if (isModalOpen("modalBooked")) renderBookedModal();
+  if (isModalOpen("modalFree")) renderFreeModal();
+}
+
+function openBookedModal() {
+  if (!adminData) return;
+  renderBookedModal();
+  openModalById("modalBooked");
+}
+
+function renderBookedModal() {
+  document.getElementById("modalBookedTitle").textContent = `Записи на ${formatDateRu(adminData.date)}`;
+  const list = document.getElementById("modalBookedList");
+  list.innerHTML = "";
+  if (!adminData.bookings.length) list.innerHTML = '<div class="empty" style="padding:20px 0">Записей нет</div>';
+  else adminData.bookings.forEach(b => list.appendChild(bookingCard(b)));
+}
+
+function openFreeModal() {
+  if (!adminData) return;
+  renderFreeModal();
+  openModalById("modalFree");
+}
+
+function renderFreeModal() {
+  document.getElementById("modalFreeTitle").textContent = `Свободное время · ${formatDateRu(adminData.date)}`;
+  const hint = document.getElementById("modalFreeHint");
+  const grid = document.getElementById("modalFreeGrid");
+  grid.innerHTML = "";
+  if (adminData.day_off) { hint.textContent = "В этот день салон не работает"; return; }
+  if (!adminData.free.length) { hint.textContent = "Свободных слотов нет"; return; }
+  hint.textContent = "Нажмите на время, чтобы записать клиента";
+  adminData.free.forEach(time => {
+    const el = document.createElement("div");
+    el.className = "slot free";
+    el.textContent = time;
+    el.onclick = () => openQuickAdd(adminData.date, time);
+    grid.appendChild(el);
+  });
+}
+
+function openQuickAdd(date, time) {
+  quickDate = date; quickTime = time;
+  document.getElementById("quickAddWhen").textContent = `${formatDateRu(date)}, ${time}`;
+  const input = document.getElementById("quickName");
+  input.value = "";
+  openModalById("modalQuickAdd");
+  setTimeout(() => input.focus(), 50);
+}
+
+async function submitQuickAdd() {
+  const name = document.getElementById("quickName").value.trim();
+  if (!name) { tg.showAlert("Введите имя клиента"); return; }
+  if (quickBusy) return;
+  quickBusy = true;
+  const btn = document.getElementById("quickAddBtn");
+  btn.disabled = true;
+  try {
+    const res = await apiFetch(`/api/admin/add_client`, { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ user_id: userId, name, date: quickDate, time: quickTime }) });
+    const data = await res.json();
+    closeModalById("modalQuickAdd");
+    await loadAdminBookings(adminSelectedDate);   // список свободных обновится и в открытом окне
+    if (data.ok) tg.showAlert("✅ Клиент записан!");
+    else tg.showAlert("❌ " + (data.error || (typeof data.detail === "string" ? data.detail : "Ошибка")));
+  } catch(e) {
+    tg.showAlert("❌ Ошибка соединения");
+  } finally {
+    quickBusy = false;
+    btn.disabled = false;
+  }
+}
+
+async function adminDeleteBooking(id) {
+  tg.showConfirm("Удалить запись?", async (ok) => {
+    if (!ok) return;
+    await apiFetch(`/api/admin/delete_booking`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ booking_id: id, user_id: userId }) });
+    loadAdminBookings(adminSelectedDate);
+  });
+}
+
+async function loadClients() {
+  const container = document.getElementById("clientsList");
+  container.innerHTML = '<div class="loader">Загрузка...</div>';
+  try {
+    const res = await apiFetch(`/api/admin/clients?user_id=${userId}`);
+    const data = await res.json();
+    if (!data.clients.length) { container.innerHTML = '<div class="empty">Клиентов нет</div>'; return; }
+    container.innerHTML = "";
+    data.clients.forEach(c => {
+      const initials = (c.name || "?").split(" ").map(w => w[0]).join("").toUpperCase().slice(0,2);
+      const row = document.createElement("div");
+      row.className = "client-row";
+      row.innerHTML = `<div class="avatar">${esc(initials)}</div><div><div class="client-name">${esc(c.name || "—")}</div><div class="client-sub">${c.username ? "@"+esc(c.username) : "Офлайн"}</div></div>`;
+      container.appendChild(row);
     });
-  }
+  } catch(e) { container.innerHTML = '<div class="loader">Ошибка</div>'; }
+}
 
-  // --- Табы ---
-  function switchTab(name) {
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-    document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
-    document.querySelector(`.tab[onclick="switchTab('${name}')"]`).classList.add("active");
-    document.getElementById(`tab-${name}`).classList.add("active");
-    if (name === "my") loadMyBookings();
-  }
+async function loadDayoffs() {
+  try {
+    const res = await apiFetch(`/api/admin/dayoffs?user_id=${userId}`);
+    const data = await res.json();
+    const container = document.getElementById("dayoffList");
+    container.innerHTML = "";
+    if (!data.dayoffs.length) { container.innerHTML = '<div class="empty" style="padding:10px 0">Выходных нет</div>'; return; }
+    data.dayoffs.forEach(d => {
+      const chip = document.createElement("div");
+      chip.className = "dayoff-chip";
+      chip.innerHTML = `${d} <span class="x" onclick="removeDayoff('${d}')">✕</span>`;
+      container.appendChild(chip);
+    });
+  } catch(e) {}
+}
 
-  buildDates();
+async function addDayoff() {
+  const val = document.getElementById("dayoffInput").value.trim();
+  if (!val) return;
+  await apiFetch(`/api/admin/dayoff/add`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ user_id: userId, date: val }) });
+  document.getElementById("dayoffInput").value = "";
+  loadDayoffs();
+}
+
+async function removeDayoff(dateStr) {
+  await apiFetch(`/api/admin/dayoff/remove`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ user_id: userId, date: dateStr }) });
+  loadDayoffs();
+}
+
+function openAddClient() {
+  document.getElementById("addName").value = "";
+  addSelectedDate = null; addSelectedTime = null;
+  buildDateScroll("addDateScroll", 14, (iso) => { addSelectedDate = iso; loadAddSlots(iso); });
+  document.getElementById("modalAddClient").classList.add("open");
+}
+
+function closeModal() { document.getElementById("modalAddClient").classList.remove("open"); }
+
+async function loadAddSlots(dateStr) {
+  const grid = document.getElementById("addSlots");
+  grid.innerHTML = '<div class="loader">Загрузка...</div>';
+  try {
+    const res = await apiFetch(`/api/slots?date=${dateStr}&admin=1`);
+    const data = await res.json();
+    grid.innerHTML = "";
+    data.slots.forEach(s => {
+      const el = document.createElement("div");
+      el.className = "slot " + (s.free ? "free" : "busy");
+      el.textContent = s.time;
+      if (s.free) el.onclick = () => {
+        grid.querySelectorAll(".slot").forEach(x => { if(x.classList.contains("selected")) { x.classList.remove("selected"); x.classList.add("free"); } });
+        el.classList.remove("free"); el.classList.add("selected");
+        addSelectedTime = s.time;
+      };
+      grid.appendChild(el);
+    });
+  } catch(e) {}
+}
+
+async function submitAddClient() {
+  const name = document.getElementById("addName").value.trim();
+  if (!name || !addSelectedDate || !addSelectedTime) { tg.showAlert("Заполните все поля!"); return; }
+  const res = await apiFetch(`/api/admin/add_client`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ user_id: userId, name, date: addSelectedDate, time: addSelectedTime }) });
+  const data = await res.json();
+  if (data.ok) { closeModal(); loadAdminBookings(adminSelectedDate); tg.showAlert("✅ Клиент записан!"); }
+  else { tg.showAlert("❌ " + (data.error || (typeof data.detail === "string" ? data.detail : "Ошибка"))); loadAddSlots(addSelectedDate); }
+}
+
+init();
 </script>
 </body>
 </html>
