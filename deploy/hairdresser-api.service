@@ -1,0 +1,18 @@
+[Unit]
+Description=Hairdresser Mini App API
+After=network.target
+
+[Service]
+User=hairdresser
+Group=hairdresser
+WorkingDirectory=/opt/hairdresser
+EnvironmentFile=/etc/hairdresser.env
+ExecStart=/opt/hairdresser/.venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8000
+StateDirectory=hairdresser
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

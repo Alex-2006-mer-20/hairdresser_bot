@@ -1,14 +1,14 @@
 from __future__ import annotations
-import handlers.default_handlers.booking  # noqa: F401 (register handlers)
-import handlers.default_handlers.admin  # noqa: F401 (register handlers)
 import handlers.default_handlers.start  # noqa: F401 (register handlers)
 from background import reminder_and_cleanup_loop
 import threading
+import logging
 from bot_in import bot
-
-t = threading.Thread(target=reminder_and_cleanup_loop, daemon=True)
-t.start()
+from database.database__init__ import initialize_database
 
 if __name__ == "__main__":
-    print("Hair salon bot (with admin 'Add client' flow) is running...")
-    bot.infinity_polling(skip_pending=True, timeout=60, long_polling_timeout=60)
+    logging.basicConfig(level=logging.INFO)
+    initialize_database()
+    threading.Thread(target=reminder_and_cleanup_loop, name="reminders", daemon=True).start()
+    logging.info("Hair salon bot is running")
+    bot.infinity_polling(timeout=60, long_polling_timeout=60)

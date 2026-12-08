@@ -1,12 +1,11 @@
+import os
 import sqlite3
+from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime
 from telebot import types
 
-DB_PATH = "hair_salon_bot.sqlite3"
-conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-conn.row_factory = sqlite3.Row
-cur = conn.cursor()
+DB_PATH = Path(os.getenv("SALON_DB_PATH", Path(__file__).resolve().parents[1] / "hair_salon_bot.sqlite3")).expanduser().resolve()
 
 @contextmanager
 def db_connection():
@@ -27,43 +26,60 @@ def db_connection():
     finally:
         connection.close()
 
-# Create tables (initial schema includes fields we'll need).
-cur.execute("""
-CREATE TABLE IF NOT EXISTS clients (
-    user_id INTEGER PRIMARY KEY,
-    username TEXT,
-    full_name TEXT,
-    registered_at TEXT NOT NULL
+def initialize_database():
+    with db_connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        for statement in SCHEMA:
+            db.execute(statement)
+        duplicate = db.execute("""
+            SELECT booking_date, booking_time FROM bookings
+            WHERE status = 'booked'
+            GROUP BY booking_date, booking_time HAVING COUNT(*) > 1
+            LIMIT 1
+        """).fetchone()
+        if duplicate:
+            raise RuntimeError(
+                f"Duplicate active bookings at {duplicate[0]} {duplicate[1]}. "
+                "Resolve duplicates before starting the application."
+            )
+        db.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS bookings_unique_active_slot
+            ON bookings (booking_date, booking_time) WHERE status = 'booked'
+        """)
+
+
+SCHEMA = (
+    """
+        CREATE TABLE IF NOT EXISTS clients (
+            user_id INTEGER PRIMARY KEY,
+            username TEXT,
+            full_name TEXT,
+            registered_at TEXT NOT NULL
+        )
+    """,
+    """
+        CREATE TABLE IF NOT EXISTS bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_id INTEGER NOT NULL,
+            booking_date TEXT NOT NULL,  -- YYYY-MM-DD
+            booking_time TEXT NOT NULL,  -- HH:MM
+            status TEXT NOT NULL DEFAULT 'booked',  -- booked | canceled | done
+            created_at TEXT NOT NULL,
+            reminder_sent INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(client_id) REFERENCES clients(user_id)
+        )
+    """,
+    """
+        CREATE TABLE IF NOT EXISTS day_offs (
+            date TEXT PRIMARY KEY -- YYYY-MM-DD manual day off
+        )
+    """,
+    """
+        CREATE TABLE IF NOT EXISTS weekday_offs (
+            weekday INTEGER PRIMARY KEY -- 0=Monday ... 6=Sunday
+        )
+    """,
 )
-""")
-
-
-cur.execute("""
-CREATE TABLE IF NOT EXISTS bookings (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id INTEGER NOT NULL,
-    booking_date TEXT NOT NULL,  -- YYYY-MM-DD
-    booking_time TEXT NOT NULL,  -- HH:MM
-    status TEXT NOT NULL DEFAULT 'booked',  -- booked | canceled | done
-    created_at TEXT NOT NULL,
-    reminder_sent INTEGER NOT NULL DEFAULT 0,
-    FOREIGN KEY(client_id) REFERENCES clients(user_id)
-)
-""")
-
-cur.execute("""
-CREATE TABLE IF NOT EXISTS day_offs (
-    date TEXT PRIMARY KEY -- YYYY-MM-DD manual day off
-)
-""")
-
-cur.execute("""
-CREATE TABLE IF NOT EXISTS weekday_offs (
-    weekday INTEGER PRIMARY KEY -- 0=Monday ... 6=Sunday
-)
-""")
-
-conn.commit()
 
 
 

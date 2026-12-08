@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up the hairdresser database
+
+[Service]
+Type=oneshot
+User=hairdresser
+Group=hairdresser
+WorkingDirectory=/opt/hairdresser
+StateDirectory=hairdresser-backups
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/bin/sh -c 'exec /opt/hairdresser/.venv/bin/python /opt/hairdresser/deploy/backup_database.py /var/lib/hairdresser/hair_salon_bot.sqlite3 "/var/lib/hairdresser-backups/hair-salon-$(date -u +%%Y%%m%%dT%%H%%M%%SZ).sqlite3"'

@@ -2,7 +2,6 @@ from telebot import types
 from bot_in import bot
 from config.config import ADMINS
 from database.database__init__ import ensure_client
-# from handlers.default_handlers.booking import markup
 
 @bot.message_handler(commands=["start"])
 def cmd_start(m: types.Message):
@@ -10,7 +9,8 @@ def cmd_start(m: types.Message):
     if m.from_user.id in ADMINS:
         bot.send_message(m.chat.id, f"Здравствуйте {first_name},\nВы являетесь администратором!\n"
                         "\n"
-                        "Используйте кнопочку меню"
+                        "Откройте приложение через кнопку меню Telegram",
+                        reply_markup=types.ReplyKeyboardRemove(),
                          )
     else:
         ensure_client(m.from_user)

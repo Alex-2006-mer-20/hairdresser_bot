@@ -184,7 +184,7 @@ const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const API = "https://affected-lustiness-freewill.ngrok-free.dev";
+const API = window.location.origin;
 const DAYS_RU = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
 const MONTHS_RU = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
 
@@ -205,7 +205,16 @@ async function apiFetch(path, options = {}) {
   return fetch(`${API}${path}`, {...options, headers});
 }
 
+let salonDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Chisinau", year: "numeric", month: "2-digit", day: "2-digit" });
+
 async function init() {
+  try {
+    const res = await apiFetch("/api/salon");
+    if (res.ok) {
+      const { timezone } = await res.json();
+      salonDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" });
+    }
+  } catch (e) { console.warn("Could not load salon time zone", e); }
   if (!userId) { buildBookDates(); return; }
   try {
     const res = await apiFetch(`/api/is_admin`);
@@ -272,10 +281,9 @@ function adminTab(name) {
 }
 
 function getDateISO(offset) {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  const pad = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parts = Object.fromEntries(salonDateFormat.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const day = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + offset));
+  return day.toISOString().slice(0, 10);
 }
 
 function buildDateScroll(containerId, days, onSelect) {

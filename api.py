@@ -2,7 +2,8 @@ import hashlib
 import hmac
 import json
 import sqlite3
-from contextlib import contextmanager
+import time
+from contextlib import asynccontextmanager
 from datetime import date as date_cls, datetime, timedelta
 from urllib.parse import parse_qsl
 
@@ -12,27 +13,19 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from config.config import ADMINS, BOOKING_CUTOFF_HOURS, TOKEN
-from database.database__init__ import DB_PATH
+from config.config import ADMINS, BOOKING_CUTOFF_HOURS, SALON_TIMEZONE, TOKEN
+from database.database__init__ import db_connection, initialize_database
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[], allow_methods=["*"], allow_headers=["*"])
 app.mount("/static", StaticFiles(directory="webapp"), name="static")
-
-
-@contextmanager
-def db_connection():
-    """One SQLite connection per HTTP request: no shared cursor between threads."""
-    connection = sqlite3.connect(DB_PATH, timeout=10)
-    try:
-        yield connection
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
 
 
 def telegram_user(request: Request) -> dict:
@@ -51,7 +44,8 @@ def telegram_user(request: Request) -> dict:
         user = json.loads(values["user"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=401, detail="Invalid Telegram authorization") from error
-    if datetime.now().timestamp() - auth_date > 24 * 60 * 60 or not isinstance(user.get("id"), int):
+    age = time.time() - auth_date
+    if not -60 <= age <= 24 * 60 * 60 or not isinstance(user, dict) or type(user.get("id")) is not int:
         raise HTTPException(status_code=401, detail="Telegram authorization has expired or is invalid")
     return user
 
@@ -82,7 +76,8 @@ SLOT_TIMES = _build_slot_times()
 
 
 def now() -> datetime:
-    return datetime.now()
+    # Booking dates and times are stored as salon wall time.
+    return datetime.now(SALON_TIMEZONE).replace(tzinfo=None)
 
 
 def earliest_booking_dt(is_admin: bool) -> datetime:
@@ -154,6 +149,11 @@ def index():
 @app.get("/api/is_admin")
 def is_admin(request: Request):
     return {"is_admin": telegram_user(request)["id"] in ADMINS}
+
+
+@app.get("/api/salon")
+def salon():
+    return {"timezone": SALON_TIMEZONE.key}
 
 
 @app.get("/api/slots")
